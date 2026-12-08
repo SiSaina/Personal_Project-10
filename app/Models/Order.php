@@ -44,6 +44,21 @@ class Order extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function scopeManageableBy($query, User $user)
+    {
+        if ($user->role?->role_type === 'Admin') {
+            return $query;
+        }
+
+        return $query->ownedBy($user);
+    }
+
+    public function scopeOwnedBy($query, User $user)
+    {
+        return $query->whereHas('items.product', fn ($product) => $product->where('seller_id', $user->id))
+            ->whereDoesntHave('items', fn ($items) => $items->whereDoesntHave('product', fn ($product) => $product->where('seller_id', $user->id)));
+    }
+
     public function address()
     {
         return $this->belongsTo(Address::class);

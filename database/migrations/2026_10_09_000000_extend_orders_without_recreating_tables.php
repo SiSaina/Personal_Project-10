@@ -60,12 +60,12 @@ return new class extends Migration
                     foreach ($details->isEmpty() ? [null] : $details as $index => $detail) {
                         $values = ['subtotal' => $lineTotal, 'total' => $lineTotal];
                         if ($detail) {
-                        $values += [
-                            'user_id' => $detail->user_id,
-                            'address_id' => $detail->address_id,
-                            'status' => $detail->status === 'canceled' ? 'cancelled' : $detail->status,
-                            'placed_at' => $detail->date.' 00:00:00',
-                        ];
+                            $values += [
+                                'user_id' => $detail->user_id,
+                                'address_id' => $detail->address_id,
+                                'status' => $detail->status === 'canceled' ? 'cancelled' : $detail->status,
+                                'placed_at' => $detail->date.' 00:00:00',
+                            ];
                         }
                         $orderId = $order->id;
                         if ($index === 0) {
@@ -77,14 +77,14 @@ return new class extends Migration
                             ]);
                             DB::table('order_details')->where('id', $detail->id)->update(['order_id' => $orderId]);
                         }
-                    DB::table('order_items')->insert([
-                        'order_id' => $orderId,
-                        'product_id' => $product?->id,
-                        'product_name' => $product?->name ?? 'Legacy product unavailable',
-                        'unit_price' => $price,
-                        'quantity' => $order->quantity,
-                        'line_total' => $lineTotal,
-                    ]);
+                        DB::table('order_items')->insert([
+                            'order_id' => $orderId,
+                            'product_id' => $product?->id,
+                            'product_name' => $product?->name ?? 'Legacy product unavailable',
+                            'unit_price' => $price,
+                            'quantity' => $order->quantity,
+                            'line_total' => $lineTotal,
+                        ]);
                     }
                 }
             });

@@ -9,7 +9,9 @@ use App\Http\Requests\V1\UpdateProductRequest;
 use App\Http\Resources\V1\ProductCollection;
 use App\Http\Resources\V1\ProductResource;
 use App\Models\Product;
+use App\Support\ProductOwnership;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class ProductController extends Controller
 {
@@ -24,7 +26,7 @@ class ProductController extends Controller
         $includeImages = $request->query('includeImages');
         $includeCategory = $request->query('includeCategory');
 
-        $products = Product::where($filterItems);
+        $products = Product::with('seller:id,name')->where($filterItems);
         if ($search = trim((string) $request->query('search'))) {
             $products->where(fn ($query) => $query->where('name', 'like', "%{$search}%")->orWhere('description', 'like', "%{$search}%"));
         }
@@ -50,7 +52,7 @@ class ProductController extends Controller
      */
     public function store(StoreProductRequest $request)
     {
-        return new ProductResource(Product::create($request->validated()));
+        return new ProductResource(Product::create([...$request->validated(), 'seller_id' => ProductOwnership::owner($request)]));
     }
 
     /**
@@ -58,6 +60,7 @@ class ProductController extends Controller
      */
     public function show(Product $product)
     {
+        $product->loadMissing('seller:id,name');
         $includeImages = request()->query('includeImages');
         $includeCategory = request()->query('includeCategory');
         if ($includeImages) {
@@ -75,7 +78,8 @@ class ProductController extends Controller
      */
     public function update(UpdateProductRequest $request, Product $product)
     {
-        $product->update($request->validated());
+        Gate::authorize('update', $product);
+        $product->update([...$request->validated(), 'seller_id' => ProductOwnership::owner($request, $product)]);
 
         return new ProductResource($product);
     }
@@ -85,6 +89,7 @@ class ProductController extends Controller
      */
     public function destroy(Product $product)
     {
+        Gate::authorize('delete', $product);
         $product->delete();
 
         return response()->noContent();

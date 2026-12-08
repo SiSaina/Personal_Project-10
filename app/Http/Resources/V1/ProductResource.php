@@ -22,6 +22,8 @@ class ProductResource extends JsonResource
             'offerPrice' => $this->offer_price,
             'date' => $this->date,
             'stockQuantity' => $this->stock_quantity,
+            'sellerId' => $this->seller_id,
+            'sellerName' => $this->whenLoaded('seller', fn () => $this->seller?->name),
             'averageRating' => round((float) ($this->reviews_avg_rating ?? 0), 1),
             'images' => ImageResource::collection($this->whenLoaded('images')),
             'category' => $this->whenLoaded('category'),

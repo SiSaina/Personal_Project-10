@@ -21,7 +21,7 @@ class OrderDetailFactory extends Factory
             'user_id' => random_int(1, 3),
             'address_id' => random_int(1, 3),
             'status' => $this->faker->randomElement(['pending', 'paid', 'canceled']),
-            'date' => $this->faker->dateTimeBetween('-1 year', 'now')
+            'date' => $this->faker->dateTimeBetween('-1 year', 'now'),
         ];
     }
 }

@@ -19,7 +19,7 @@ class AuthController extends Controller
             'password' => 'required|string|min:8|confirmed',
             'role_id' => 'required|exists:roles,id',
         ]);
-    
+
         $user = User::create([
             'name' => $request->name,
             'email' => $request->email,

@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Image;
 use Illuminate\Database\Seeder;
 
 class ImageSeeder extends Seeder
@@ -12,6 +11,8 @@ class ImageSeeder extends Seeder
      */
     public function run(): void
     {
-        Image::factory()->count(10)->create();
+        foreach (\App\Models\Product::doesntHave('images')->get() as $product) {
+            $product->images()->create(['url' => '/catalogue/bose_headphone_image.png']);
+        }
     }
 }

@@ -28,6 +28,8 @@ class OrderController extends Controller
 
         if (! $this->isStaff($request)) {
             $query->where('user_id', $request->user()->id);
+        } else {
+            $query->manageableBy($request->user());
         }
 
         return new OrderCollection($query->paginate()->appends($request->query()));
@@ -95,7 +97,7 @@ class OrderController extends Controller
 
     public function show(Request $request, Order $order)
     {
-        abort_unless($this->isStaff($request) || $order->user_id === $request->user()->id, 403);
+        abort_unless($request->user()->can('update', $order) || $order->user_id === $request->user()->id, 403);
 
         return new OrderResource($order->load(['items.product.images', 'address', 'user.role']));
     }

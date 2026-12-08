@@ -10,7 +10,10 @@ use App\Http\Requests\V1\UpdateImageRequest;
 use App\Http\Resources\V1\ImageCollection;
 use App\Http\Resources\V1\ImageResource;
 use App\Models\Image;
+use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 class ImageController extends Controller
 {
@@ -31,7 +34,11 @@ class ImageController extends Controller
 
     public function bulkStore(BulkStoreImageRequest $request)
     {
-        $images = collect($request->validated())->map(fn ($item) => Image::create($item));
+        $data = $request->validated();
+        foreach ($data as $item) {
+            Gate::authorize('update', Product::findOrFail($item['product_id']));
+        }
+        $images = DB::transaction(fn () => collect($data)->map(fn ($item) => Image::create($item)));
 
         return ImageResource::collection($images)->response()->setStatusCode(201);
     }
@@ -39,6 +46,7 @@ class ImageController extends Controller
     public function upload(Request $request)
     {
         $data = $request->validate(['productId' => ['required', 'exists:products,id'], 'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120']]);
+        Gate::authorize('update', Product::findOrFail($data['productId']));
         $path = $request->file('image')->store('products', 'public');
 
         return new ImageResource(Image::create(['product_id' => $data['productId'], 'url' => 'storage/'.$path]));
@@ -52,6 +60,7 @@ class ImageController extends Controller
      */
     public function store(StoreImageRequest $request)
     {
+        Gate::authorize('update', Product::findOrFail($request->validated('product_id')));
         $image = Image::create([
             'product_id' => $request->input('product_id'), // make sure key matches JSON
             'url' => $request->input('url'),               // store file name
@@ -77,6 +86,10 @@ class ImageController extends Controller
      */
     public function update(UpdateImageRequest $request, Image $image)
     {
+        Gate::authorize('update', Product::findOrFail($image->product_id));
+        if ($request->has('product_id')) {
+            Gate::authorize('update', Product::findOrFail($request->input('product_id')));
+        }
         $image->update($request->validated());
 
         return new ImageResource($image);
@@ -87,6 +100,7 @@ class ImageController extends Controller
      */
     public function destroy(Image $image)
     {
+        Gate::authorize('update', Product::findOrFail($image->product_id));
         $image->delete();
 
         return response()->noContent();

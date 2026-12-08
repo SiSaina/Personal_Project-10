@@ -22,6 +22,7 @@ class AdminController extends Controller
         if (Auth::guard('web')->user()?->role?->role_type === 'Admin') {
             return redirect()->route('admin.dashboard');
         }
+
         return view('admin.login');
     }
 
@@ -34,6 +35,7 @@ class AdminController extends Controller
         }
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
+
         return redirect()->route('admin.dashboard');
     }
 
@@ -42,6 +44,7 @@ class AdminController extends Controller
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
         return redirect()->route('admin.login');
     }
 
@@ -56,19 +59,21 @@ class AdminController extends Controller
     public function products(Request $request)
     {
         $search = $request->validate(['search' => 'nullable|string|max:100'])['search'] ?? '';
-        $products = Product::with('category')->when($search !== '', fn ($query) => $query->where('name', 'like', '%'.$search.'%'))
+        $products = Product::with(['category', 'seller'])->when($search !== '', fn ($query) => $query->where('name', 'like', '%'.$search.'%'))
             ->orderByDesc('id')->paginate(15)->withQueryString();
+
         return view('admin.products', compact('products', 'search'));
     }
 
     public function productForm(?Product $product = null)
     {
-        return view('admin.product-form', ['product' => $product ?? new Product(), 'categories' => Category::orderBy('name')->get()]);
+        return view('admin.product-form', ['product' => $product ?? new Product, 'categories' => Category::orderBy('name')->get(),
+            'sellers' => User::whereHas('role', fn ($role) => $role->whereIn('role_type', ['Admin', 'Employee']))->orderBy('name')->get()]);
     }
 
     public function saveProduct(Request $request, ?Product $product = null)
     {
-        $product ??= new Product();
+        $product ??= new Product;
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255', Rule::unique('products')->ignore($product->id)],
             'category_id' => 'required|integer|exists:categories,id',
@@ -76,7 +81,10 @@ class AdminController extends Controller
             'price' => 'required|numeric|min:0|max:99999999.99',
             'offer_price' => 'required|numeric|min:0|lte:price|max:99999999.99',
         ]);
-        $product->fill($data)->save();
+        $product->fill($data);
+        $product->seller_id = \App\Support\ProductOwnership::owner($request, $product);
+        $product->save();
+
         return redirect()->route('admin.products')->with('status', 'Product saved.');
     }
 
@@ -122,14 +130,14 @@ class AdminController extends Controller
     public function addressForm(?Address $address = null)
     {
         return view('admin.address-form', [
-            'address' => $address ?? new Address(),
+            'address' => $address ?? new Address,
             'users' => User::orderBy('name')->get(['id', 'name', 'email']),
         ]);
     }
 
     public function saveAddress(Request $request, ?Address $address = null)
     {
-        $address ??= new Address();
+        $address ??= new Address;
         $data = $request->validate([
             'user_id' => 'required|integer|exists:users,id',
             'full_name' => 'required|string|max:255',
@@ -157,17 +165,18 @@ class AdminController extends Controller
             ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query->where('name', 'like', '%'.$search.'%')->orWhere('email', 'like', '%'.$search.'%')))
             ->when($roleId, fn ($query) => $query->where('role_id', $roleId))
             ->orderBy('id')->paginate(15)->withQueryString();
+
         return view('admin.users', ['users' => $users, 'search' => $search, 'roleId' => $roleId, 'roles' => Role::orderBy('id')->get()]);
     }
 
     public function userForm(?User $user = null)
     {
-        return view('admin.user-form', ['user' => $user ?? new User(), 'roles' => Role::orderBy('id')->get()->filter(fn ($role) => in_array($role->role_type, ['Admin', 'Employee', 'Customer'], true))]);
+        return view('admin.user-form', ['user' => $user ?? new User, 'roles' => Role::orderBy('id')->get()->filter(fn ($role) => in_array($role->role_type, ['Admin', 'Employee', 'Customer'], true))]);
     }
 
     public function saveUser(Request $request, ?User $user = null)
     {
-        $user ??= new User();
+        $user ??= new User;
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'email' => ['required', 'email', 'max:255', Rule::unique('users')->ignore($user->id)],
@@ -203,6 +212,7 @@ class AdminController extends Controller
                 $user->tokens()->delete();
             }
         });
+
         return redirect()->route('admin.users')->with('status', 'User saved.');
     }
 
@@ -218,14 +228,16 @@ class AdminController extends Controller
                 Role::create(['role_type' => $name]);
             }
         }
+
         return redirect()->route('admin.roles')->with('status', 'The three supported roles are available.');
     }
 
     public function saveCategory(Request $request, ?Category $category = null)
     {
-        $category ??= new Category();
+        $category ??= new Category;
         $data = $request->validate(['name' => ['required', 'string', 'max:255', Rule::unique('categories')->ignore($category->id)]]);
         $category->fill($data)->save();
+
         return redirect()->route('admin.categories')->with('status', 'Category saved.');
     }
 }

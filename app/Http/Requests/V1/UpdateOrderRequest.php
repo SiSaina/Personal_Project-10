@@ -9,7 +9,7 @@ class UpdateOrderRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return in_array($this->user()?->role?->role_type, ['Admin', 'Employee'], true);
+        return $this->user()?->can('update', $this->route('order')) ?? false;
     }
 
     public function rules(): array

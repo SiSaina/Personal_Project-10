@@ -20,6 +20,7 @@ class Product extends Model
         'offer_price',
         'price',
         'stock_quantity',
+        'seller_id',
     ];
 
     protected function casts(): array
@@ -29,12 +30,28 @@ class Product extends Model
             'offer_price' => 'decimal:2',
             'date' => 'date:Y-m-d',
             'stock_quantity' => 'integer',
+            'seller_id' => 'integer',
         ];
     }
 
     public function category()
     {
         return $this->belongsTo(Category::class);
+    }
+
+    public function seller()
+    {
+        return $this->belongsTo(User::class, 'seller_id');
+    }
+
+    public function scopeManageableBy($query, User $user)
+    {
+        return $user->role?->role_type === 'Admin' ? $query : $query->where('seller_id', $user->id);
+    }
+
+    public function scopeOwnedBy($query, User $user)
+    {
+        return $query->where('seller_id', $user->id);
     }
 
     public function images()
